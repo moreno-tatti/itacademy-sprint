@@ -133,9 +133,9 @@ SELECT c.company_name AS nombre_empresa,
        DATE(t.timestamp) AS fecha_transaccion
 FROM 
 `sprint3-analytics-mtatti.sprint3_bronze.transactions_raw` t
-    JOIN
-     `sprint3-analytics-mtatti.sprint3_bronze.companies_raw` c 
-     ON t.business_id = c.company_id
+JOIN
+`sprint3-analytics-mtatti.sprint3_bronze.companies_raw` c 
+ON t.business_id = c.company_id
 WHERE
  DATE(
       t.timestamp
@@ -144,8 +144,7 @@ WHERE
         '2018-07-20',
         '2024-03-13'
     )
-    AND ROUND(t.amount, 2) BETWEEN 100 AND 200
-    AND t.declined = 0;
+    AND ROUND(t.amount, 2) BETWEEN 100 AND 200;
 
 
 /* =====================================
@@ -197,6 +196,14 @@ SELECT tr.id AS transaction_id,
     SAFE_CAST(tr.longitude AS FLOAT64) AS longitude
 FROM
 `sprint3-analytics-mtatti.sprint3_bronze.transactions_raw` tr;
+
+
+SELECT                     -- cantificamos cuantos productos hay en cada array
+     transaction_id,
+     product_ids,
+     ARRAY_LENGTH(product_ids) AS num_products
+FROM `sprint3-analytics-mtatti.sprint3_silver.transactions_clean`
+LIMIT 5;
 
 /* =====================================
  EJERCICIO 3 - UNIFICACION DE USUARIOS (UNION)
@@ -263,6 +270,17 @@ SELECT cc.id AS card_id,
 FROM `sprint3-analytics-mtatti.sprint3_bronze.credit_cards_raw` cc;
 
 
+/* comprobamos que las tablas companies_clean y credit_cards_clean sean nativas */
+
+SELECT
+  table_name,
+  table_type
+FROM
+  `sprint3-analytics-mtatti.sprint3_silver.INFORMATION_SCHEMA.TABLES`
+WHERE
+  table_name IN ('companies_clean', 'credit_cards_clean');
+
+
 /* =====================================
    NIVEL 3 - PRESENTACION DE DATOS Y CREACION DE VISTA
   ===================================== */
@@ -283,8 +301,8 @@ SELECT c.company_name AS nombre_empresa,
         ELSE 'Standard'
     END AS client_tier
 FROM `sprint3-analytics-mtatti.sprint3_silver.companies_clean` c
-    LEFT JOIN `sprint3-analytics-mtatti.sprint3_silver.transactions_clean` t 
-    ON c.company_id = t.business_id
+LEFT JOIN `sprint3-analytics-mtatti.sprint3_silver.transactions_clean` t 
+ON c.company_id = t.business_id
 GROUP BY c.company_id,
     c.company_name,
     c.phone,
@@ -293,7 +311,7 @@ GROUP BY c.company_id,
 
 SELECT *            --consulta
 FROM `sprint3-analytics-mtatti.sprint3_gold.v_marketing_kpis`
-ORDER BY client_tier DESC,
+ORDER BY client_tier ASC,
     media_compra DESC;
 
 /* =====================================
@@ -308,11 +326,11 @@ SELECT pc.product_id,
        pc.colour AS color,
        COUNT(tc_product.product_id) AS cantidad_vendida
 FROM `sprint3-analytics-mtatti.sprint3_silver.products_clean` pc
-    LEFT JOIN (
+LEFT JOIN (
         SELECT product_id
         FROM `sprint3-analytics-mtatti.sprint3_silver.transactions_clean` tc,
                UNNEST(tc.product_ids) AS product_id) tc_product 
-    ON pc.product_id = tc_product.product_id
+ON pc.product_id = tc_product.product_id
 GROUP BY pc.product_id,
          pc.name,
          ROUND(pc.price, 2),
